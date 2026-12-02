@@ -348,7 +348,10 @@ emailReports:
     #  sources:
     #    include: []
     #    exclude: []
-    # -- (optional) Channels can be used to to send only a subset of namespaces / sources to dedicated email addresses
+    #  policies:
+    #    include: []
+    #    exclude: []
+    # -- (optional) Channels send selected namespaces, sources, or policies to dedicated email addresses
     channels: []
     #  - to: ['team-a@company.org']
     #    attachmentFormat: csv
@@ -358,6 +361,8 @@ emailReports:
     #        include: ['team-a-*']
     #      sources:
     #        include: ['Kyverno']
+    #      policies:
+    #        include: ['team-a-*']
 
   violations:
     # -- Enable Violation Summary E-Mail reports
@@ -385,7 +390,10 @@ emailReports:
     #  sources:
     #    include: []
     #    exclude: []
-    # -- (optional) Channels can be used to to send only a subset of namespaces / sources to dedicated email addresses
+    #  policies:
+    #    include: []
+    #    exclude: []
+    # -- (optional) Channels send selected namespaces, sources, or policies to dedicated email addresses
     channels: []
     #  - to: ['team-a@company.org']
     #    attachmentFormat: csv
@@ -395,6 +403,8 @@ emailReports:
     #        include: ['team-a-*']
     #      sources:
     #        include: ['Kyverno']
+    #      policies:
+    #        include: ['team-a-*']
 
 existingTargetConfig:
   # -- Use an already existing configuration

@@ -49,12 +49,13 @@ func NewSummaryCMD() *cobra.Command {
 				return err
 			}
 
-			data, err := generator.GenerateData(cmd.Context())
+			reports, err := generator.LoadReports(cmd.Context())
 			if err != nil {
 				logger.Error("failed to generate report data", zap.Error(err))
 				return err
 			}
 
+			data := summary.GenerateSources(reports)
 			reporter := resolver.SummaryReporter()
 
 			wg := &sync.WaitGroup{}
@@ -98,7 +99,14 @@ func NewSummaryCMD() *cobra.Command {
 						return
 					}
 
-					sources := summary.FilterSources(data, config.EmailReportFilterFromConfig(nsclient, channel.Filter), !channel.Filter.DisableClusterReports)
+					filter := config.EmailReportFilterFromConfig(nsclient, channel.Filter)
+					clusterReports := !channel.Filter.DisableClusterReports
+					var sources []summary.Source
+					if filter.HasPolicyFilter() {
+						sources = summary.GenerateSources(reports.Select(filter, clusterReports))
+					} else {
+						sources = summary.FilterSources(data, filter, clusterReports)
+					}
 					if len(sources) == 0 {
 						logger.Info("skip email - no results to send")
 						return
