@@ -35,6 +35,31 @@ Liveness uses `/healthz`; readiness uses `/ready`. If you override the probes, u
 
 Failed writes receive bounded retries. If retries are exhausted, initialization remains incomplete until a later event or restart successfully processes the pending reports; check the database error logs. Completion is retained across periodic informer restarts. This option covers initial loading, not a continuously consistent snapshot of the cluster.
 
+## Securing the MCP endpoint
+
+Enable OAuth to require a signed bearer access token on each MCP request.
+Configure your authorization server to issue JWT access tokens for a dedicated
+Policy Reporter audience. Use an HTTPS ingress or reverse proxy to terminate TLS
+and route both `/mcp` and `/.well-known/oauth-protected-resource/mcp` to the MCP
+service. Restrict direct access to the internal HTTP port.
+
+```yaml
+mcp:
+  enabled: true
+  oauth:
+    enabled: true
+    issuer: https://id.example.org/realms/operations
+    resourceURL: https://reports.example.org/mcp
+    scopes: [reports:read]
+```
+
+The issuer must publish OpenID Connect discovery and HTTPS JWKS endpoints.
+The verifier accepts signed RFC 9068 or Keycloak JWT bearer access tokens.
+The expected audience defaults to `resourceURL`. Set `mcp.oauth.audience` if
+your provider uses a different dedicated resource identifier. Every configured
+scope must appear in the token. OAuth is opt-in, and discovery failures prevent
+an OAuth-enabled MCP server from starting.
+
 ## Policy Reporter UI
 
 You can use the Policy Reporter as standalone Application along with the optional UI SubChart.
@@ -111,6 +136,11 @@ Open `http://localhost:8082/` in your browser.
 | rest.waitForInitialReports | bool | `false` | Wait for initial reports to be persisted before readiness and REST requests succeed. Requires REST and SQLite. Custom probes must use /healthz for liveness and /ready for readiness. |
 | mcp.enabled | bool | `false` | Enables the MCP Server |
 | mcp.port | int | `9090` | Port for the MCP Server |
+| mcp.oauth.enabled | bool | `false` | Require an OAuth bearer access token for MCP requests |
+| mcp.oauth.issuer | string | `""` | HTTPS OpenID Connect issuer URL |
+| mcp.oauth.resourceURL | string | `""` | Public HTTPS URL of the MCP endpoint |
+| mcp.oauth.audience | string | `""` | Expected access token audience. Defaults to resourceURL. |
+| mcp.oauth.scopes | list | `[]` | Scopes required on every MCP request |
 | metrics.enabled | bool | `false` | Enables Prometheus Metrics |
 | metrics.mode | string | `"detailed"` | Metric Mode allows to customize labels Allowed values: detailed, simple, custom |
 | metrics.customLabels | list | `[]` | List of used labels in custom mode Supported fields are: ["namespace", "rule", "policy", "report" // Report name, "kind" // resource kind, "name" // resource name, "status", "severity", "category", "source"] |

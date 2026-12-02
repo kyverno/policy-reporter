@@ -4,6 +4,10 @@ rest:
 mcp:
   enabled: {{ .Values.mcp.enabled }}
   port: {{ .Values.mcp.port }}
+  {{- if .Values.mcp.oauth.enabled }}
+  oauth:
+    {{- toYaml .Values.mcp.oauth | nindent 4 }}
+  {{- end }}
 
 crd:
   targetConfig: {{ .Values.target.crd }}
