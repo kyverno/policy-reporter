@@ -12,6 +12,7 @@ type EmailReportFilter struct {
 	DisableClusterReports bool        `mapstructure:"disableClusterReports"`
 	Namespaces            ValueFilter `mapstructure:"namespaces"`
 	Sources               ValueFilter `mapstructure:"sources"`
+	Policies              ValueFilter `mapstructure:"policies"`
 }
 
 type TargetFilter struct {

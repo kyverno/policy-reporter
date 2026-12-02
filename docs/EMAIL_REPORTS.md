@@ -43,6 +43,28 @@ The same settings are supported in Helm values. Set
 `emailReports.violations.enabled: true` and configure the existing SMTP or Graph
 transport to schedule delivery.
 
+### Filtering by policy
+
+Use `filter.policies.include` or `filter.policies.exclude` under `summary`,
+`violations`, or either report type's `channels` entries. The rules match the
+policy name on each result and support the same wildcards as notification
+targets. A nonempty include list takes precedence over the exclude list.
+Summary totals, violation pass counts, and violation details all use the
+selected results. Channel filters narrow the selection made by the report's
+top-level filter.
+
+```yaml
+emailReports:
+  summary:
+    filter:
+      policies:
+        include: ['require-*']
+  violations:
+    filter:
+      policies:
+        exclude: ['audit-*']
+```
+
 ## CSV contents
 
 `summary.csv` columns:
@@ -53,7 +75,8 @@ production,kyverno,namespace,team-a,8,2,1,0,0
 production,kyverno,cluster,,4,1,0,0,0
 ```
 
-Each source has one row per namespace, using the existing report-summary counts.
+Each source has one row per namespace. Counts come from the report summary,
+or from the selected results when a policy filter is configured.
 When cluster reports are enabled, each source also has a cluster row, including
 zero counts where the current email displays an empty cluster summary. There
 are no extra total rows. Scope is `cluster` or `namespace`; a cluster row has an

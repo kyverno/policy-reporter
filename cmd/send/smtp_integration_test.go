@@ -226,6 +226,72 @@ func TestCSVCommandMixedChannels(t *testing.T) {
 	}
 }
 
+func TestCommandEmailPolicyFilters(t *testing.T) {
+	for _, reportType := range []string{"summary", "violations"} {
+		t.Run(reportType, func(t *testing.T) {
+			api := localReportsAPI(t, false)
+			defer api.Close()
+			smtp := newSMTPCapture(t, false)
+			format := "csv"
+			if reportType == "violations" {
+				format = ""
+			}
+			logs := runReportCommand(t, api.URL, reportType, smtp.config(), fmt.Sprintf(`    to: [parent@example.test]
+    attachmentFormat: %q
+    filter:
+      policies:
+        include: [require-*]
+        exclude: [require-label]
+    channels:
+    - to: [team@example.test]
+      attachmentFormat: csv
+      filter:
+        disableClusterReports: true
+        namespaces:
+          include: [team-a]
+        sources:
+          include: [kyverno]
+        policies:
+          include: [require-label]
+    - to: [excluded@example.test]
+      filter:
+        policies:
+          include: [passed]
+`, format))
+			require.Contains(t, logs, "skip email - no results to send")
+			require.Len(t, smtp.messages, 2)
+			messages := make(map[string]decodedMail, 2)
+			for range 2 {
+				m := decodeMail(t, <-smtp.messages)
+				recipient, err := mail.ParseAddress(m.to)
+				require.NoError(t, err)
+				messages[recipient.Address] = m
+			}
+
+			parent, ok := messages["parent@example.test"]
+			require.True(t, ok, "the report-level filter should keep require-label results")
+			team, ok := messages["team@example.test"]
+			require.True(t, ok, "the channel should receive the matching namespaced results")
+			rows, err := csv.NewReader(strings.NewReader(string(team.attachment))).ReadAll()
+			require.NoError(t, err)
+			if reportType == "summary" {
+				parentRows, err := csv.NewReader(strings.NewReader(string(parent.attachment))).ReadAll()
+				require.NoError(t, err)
+				require.Contains(t, parentRows, []string{"local", "kyverno", "cluster", "", "0", "1", "0", "0", "0"})
+				require.Len(t, rows, 2)
+				require.Equal(t, []string{"local", "kyverno", "namespace", "team-a", "0", "2", "0", "0", "0"}, rows[1])
+			} else {
+				require.Contains(t, parent.body, "Pass Results: 0")
+				require.Len(t, rows, 3)
+				for _, row := range rows[1:] {
+					require.Len(t, row, 11)
+					require.Equal(t, []string{"local", "kyverno", "namespace", "team-a", "require-label"}, row[:5])
+				}
+			}
+		})
+	}
+}
+
 func TestCSVCommandEmptyAndRejected(t *testing.T) {
 	for _, reportType := range []string{"summary", "violations"} {
 		for _, format := range []string{"", "csv"} {

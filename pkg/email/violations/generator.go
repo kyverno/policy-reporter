@@ -6,7 +6,6 @@ import (
 
 	"github.com/openreports/reports-api/pkg/client/clientset/versioned/typed/openreports.io/v1alpha1"
 	"go.uber.org/zap"
-	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/kyverno/policy-reporter/pkg/crd/client/clientset/versioned/typed/policyreport/v1alpha2"
 	"github.com/kyverno/policy-reporter/pkg/email"
@@ -20,158 +19,78 @@ type Generator struct {
 	clusterReports    bool
 }
 
+func (o *Generator) LoadReports(ctx context.Context) (email.Reports, error) {
+	return email.LoadReports(ctx, o.openreportsClient, o.wgpolicyClient, o.filter, o.clusterReports)
+}
+
 func (o *Generator) GenerateData(ctx context.Context) ([]Source, error) {
-	mx := &sync.Mutex{}
+	reports, err := o.LoadReports(ctx)
+	if err != nil {
+		return []Source{}, err
+	}
+	return GenerateSources(reports), nil
+}
 
+func GenerateSources(reports email.Reports) []Source {
 	sources := make(map[string]*Source)
-	wg := &sync.WaitGroup{}
-
-	if o.clusterReports {
-		clusterReports := []openreports.ReportInterface{}
-
-		if o.openreportsClient != nil {
-			crs, err := o.openreportsClient.ClusterReports().List(ctx, v1.ListOptions{})
-			if err != nil {
-				return make([]Source, 0), err
-			}
-			for _, cr := range crs.Items {
-				clusterReports = append(clusterReports, &openreports.ClusterReportAdapter{ClusterReport: &cr})
-			}
+	getSource := func(name string) *Source {
+		if source, ok := sources[name]; ok {
+			return source
 		}
-
-		if o.wgpolicyClient != nil {
-			crs, err := o.wgpolicyClient.ClusterPolicyReports().List(ctx, v1.ListOptions{})
-			if err != nil {
-				return make([]Source, 0), err
-			}
-			for _, cr := range crs.Items {
-				clusterReports = append(clusterReports, &openreports.ClusterReportAdapter{ClusterReport: cr.ToOpenReports()})
-			}
-		}
-
-		wg.Add(len(clusterReports))
-
-		for _, rep := range clusterReports {
-			go func(report openreports.ReportInterface) {
-				defer wg.Done()
-
-				if len(report.GetResults()) == 0 {
-					return
-				}
-
-				rs := report.GetSource()
-
-				if !o.filter.ValidateSource(rs) {
-					return
-				}
-
-				mx.Lock()
-				s, ok := sources[rs]
-				if !ok {
-					s = NewSource(rs, o.clusterReports)
-					sources[rs] = s
-				}
-				mx.Unlock()
-
-				s.AddClusterPassed(report.GetSummary().Pass)
-
-				zap.L().Info("Processed Report", zap.String("name", report.GetName()))
-
-				length := len(report.GetResults())
-				if length == 0 || length == report.GetSummary().Pass+report.GetSummary().Skip {
-					return
-				}
-
-				for _, result := range report.GetResults() {
-					if result.Result == openreports.StatusPass || result.Result == openreports.StatusSkip {
-						continue
-					}
-
-					s.AddClusterResults(mapResult(report, result))
-				}
-			}(rep)
-		}
+		source := NewSource(name, reports.ClusterReports)
+		sources[name] = source
+		return source
 	}
 
-	reports := []openreports.ReportInterface{}
+	for _, report := range reports.Cluster {
+		source := getSource(report.GetSource())
+		counts := report.GetSummary()
+		source.AddClusterPassed(counts.Pass)
 
-	if o.openreportsClient != nil {
-		rs, err := o.openreportsClient.Reports(v1.NamespaceAll).List(ctx, v1.ListOptions{})
-		if err != nil {
-			return make([]Source, 0), err
-		}
-		for _, r := range rs.Items {
-			reports = append(reports, &openreports.ReportAdapter{Report: &r})
-		}
-	}
+		zap.L().Info("Processed ClusterPolicyReport", zap.String("name", report.GetName()))
 
-	if o.wgpolicyClient != nil {
-		crs, err := o.wgpolicyClient.PolicyReports(v1.NamespaceAll).List(ctx, v1.ListOptions{})
-		if err != nil {
-			return make([]Source, 0), err
+		results := report.GetResults()
+		if len(results) == counts.Pass+counts.Skip {
+			continue
 		}
-		for _, r := range crs.Items {
-			reports = append(reports, &openreports.ReportAdapter{Report: r.ToOpenReports()})
+		for _, result := range results {
+			if result.Result != openreports.StatusPass && result.Result != openreports.StatusSkip {
+				source.AddClusterResults(mapResult(report, result))
+			}
 		}
 	}
+	for _, report := range reports.Namespaced {
+		source := getSource(report.GetSource())
+		namespace := report.GetNamespace()
+		counts := report.GetSummary()
+		source.AddNamespacedPassed(namespace, counts.Pass)
 
-	wg.Add(len(reports))
+		zap.L().Info("Processed Report", zap.String("name", report.GetName()))
 
-	for _, rep := range reports {
-		go func(report openreports.ReportInterface) {
-			defer wg.Done()
-
-			if len(report.GetResults()) == 0 {
-				return
+		results := report.GetResults()
+		if len(results) == counts.Pass+counts.Skip {
+			source.InitResults(namespace)
+			continue
+		}
+		for _, result := range results {
+			if result.Result != openreports.StatusPass && result.Result != openreports.StatusSkip {
+				source.AddNamespacedResults(namespace, mapResult(report, result))
 			}
-
-			rs := report.GetSource()
-
-			if !o.filter.ValidateSource(rs) || !o.filter.ValidateNamespace(report.GetNamespace()) {
-				return
-			}
-
-			mx.Lock()
-			s, ok := sources[rs]
-			if !ok {
-				s = NewSource(rs, o.clusterReports)
-				sources[rs] = s
-			}
-			mx.Unlock()
-
-			s.AddNamespacedPassed(report.GetNamespace(), report.GetSummary().Pass)
-
-			defer zap.L().Info("Processed Report", zap.String("name", report.GetName()))
-
-			length := len(report.GetResults())
-			if length == 0 || length == report.GetSummary().Pass+report.GetSummary().Skip {
-				s.InitResults(report.GetNamespace())
-				return
-			}
-
-			for _, result := range report.GetResults() {
-				if result.Result == openreports.StatusPass || result.Result == openreports.StatusSkip {
-					continue
-				}
-				s.AddNamespacedResults(report.GetNamespace(), mapResult(report, result))
-			}
-		}(rep)
+		}
 	}
-
-	wg.Wait()
 
 	list := make([]Source, 0, len(sources))
-	for _, s := range sources {
-		list = append(list, *s)
+	for _, source := range sources {
+		list = append(list, *source)
 	}
-
-	return list, nil
+	return list
 }
 
 func NewGenerator(orclient v1alpha1.OpenreportsV1alpha1Interface, wgpolicyclient v1alpha2.Wgpolicyk8sV1alpha2Interface, filter email.Filter, clusterReports bool) *Generator {
 	return &Generator{orclient, wgpolicyclient, filter, clusterReports}
 }
 
+// FilterSources applies source, namespace, and cluster filters to aggregated data.
 func FilterSources(sources []Source, filter email.Filter, clusterReports bool) []Source {
 	newSources := make([]Source, 0)
 

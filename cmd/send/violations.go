@@ -49,12 +49,13 @@ func NewViolationsCMD() *cobra.Command {
 				return err
 			}
 
-			data, err := generator.GenerateData(cmd.Context())
+			reports, err := generator.LoadReports(cmd.Context())
 			if err != nil {
 				logger.Error("failed to generate report data", zap.Error(err))
 				return err
 			}
 
+			data := violations.GenerateSources(reports)
 			reporter := resolver.ViolationsReporter()
 
 			wg := &sync.WaitGroup{}
@@ -98,7 +99,14 @@ func NewViolationsCMD() *cobra.Command {
 						return
 					}
 
-					sources := violations.FilterSources(data, config.EmailReportFilterFromConfig(nsclient, channel.Filter), !channel.Filter.DisableClusterReports)
+					filter := config.EmailReportFilterFromConfig(nsclient, channel.Filter)
+					clusterReports := !channel.Filter.DisableClusterReports
+					var sources []violations.Source
+					if filter.HasPolicyFilter() {
+						sources = violations.GenerateSources(reports.Select(filter, clusterReports))
+					} else {
+						sources = violations.FilterSources(data, filter, clusterReports)
+					}
 					if len(sources) == 0 {
 						logger.Info("skip email - no results to send")
 						return

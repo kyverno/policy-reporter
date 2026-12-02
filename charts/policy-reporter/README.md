@@ -159,7 +159,7 @@ Open `http://localhost:8082/` in your browser.
 | emailReports.summary.to | list | `[]` | List of receiver email addresses |
 | emailReports.summary.attachmentFormat | string | `""` | Attach report data as CSV instead of rendering details in the email body (empty or csv). Channels configure this independently. |
 | emailReports.summary.filter | optional | `{}` | Report filter |
-| emailReports.summary.channels | optional | `[]` | Channels can be used to to send only a subset of namespaces / sources to dedicated email addresses |
+| emailReports.summary.channels | optional | `[]` | Channels send selected namespaces, sources, or policies to dedicated email addresses |
 | emailReports.violations.enabled | bool | `false` | Enable Violation Summary E-Mail reports |
 | emailReports.violations.schedule | string | `"0 8 * * *"` | CronJob schedule |
 | emailReports.violations.activeDeadlineSeconds | int | `300` | CronJob activeDeadlineSeconds |
@@ -169,7 +169,7 @@ Open `http://localhost:8082/` in your browser.
 | emailReports.violations.to | list | `[]` | List of receiver email addresses |
 | emailReports.violations.attachmentFormat | string | `""` | Attach report data as CSV instead of rendering details in the email body (empty or csv). Channels configure this independently. |
 | emailReports.violations.filter | optional | `{}` | Report filter |
-| emailReports.violations.channels | optional | `[]` | Channels can be used to to send only a subset of namespaces / sources to dedicated email addresses |
+| emailReports.violations.channels | optional | `[]` | Channels send selected namespaces, sources, or policies to dedicated email addresses |
 | existingTargetConfig.enabled | bool | `false` | Use an already existing configuration |
 | existingTargetConfig.name | string | `""` | Name of the secret with the config |
 | existingTargetConfig.subPath | string | `""` | SubPath within the secret (defaults to config.yaml) |
@@ -598,7 +598,7 @@ Open `http://localhost:8082/` in your browser.
 | plugin.trivy.image.registry | string | `"ghcr.io"` | Image registry |
 | plugin.trivy.image.repository | string | `"kyverno/policy-reporter/trivy-plugin"` | Image repository |
 | plugin.trivy.image.pullPolicy | string | `"IfNotPresent"` | Image PullPolicy |
-| plugin.trivy.image.tag | string | `"0.5.3"` | Image tag Defaults to `Chart.AppVersion` if omitted |
+| plugin.trivy.image.tag | string | `"0.5.4"` | Image tag Defaults to `Chart.AppVersion` if omitted |
 | plugin.trivy.cli.image.registry | string | `"ghcr.io"` | Image registry |
 | plugin.trivy.cli.image.repository | string | `"aquasecurity/trivy"` | Image repository |
 | plugin.trivy.cli.image.pullPolicy | string | `"IfNotPresent"` | Image PullPolicy |
@@ -630,8 +630,8 @@ Open `http://localhost:8082/` in your browser.
 | plugin.trivy.updateStrategy | object | `{}` | Deployment update strategy. Ref: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#strategy |
 | plugin.trivy.revisionHistoryLimit | int | `10` | The number of revisions to keep |
 | plugin.trivy.podSecurityContext | object | `{"runAsGroup":1234,"runAsUser":1234}` | Security context for the pod |
-| plugin.trivy.livenessProbe | object | `{"httpGet":{"path":"/vulnr/v1/policies","port":"http"},"timeoutSeconds":3}` | Deployment livenessProbe for policy-reporter-trivy-plugin |
-| plugin.trivy.readinessProbe | object | `{"httpGet":{"path":"/vulnr/v1/policies","port":"http"},"timeoutSeconds":3}` | Deployment readinessProbe for policy-reporter-trivy-plugin |
+| plugin.trivy.livenessProbe | object | `{"httpGet":{"path":"/healthz","port":"http"},"timeoutSeconds":3}` | Deployment livenessProbe for policy-reporter-trivy-plugin |
+| plugin.trivy.readinessProbe | object | `{"httpGet":{"path":"/ready","port":"http"},"timeoutSeconds":3}` | Deployment readinessProbe for policy-reporter-trivy-plugin |
 | plugin.trivy.envVars | list | `[]` | Allow additional env variables to be added |
 | plugin.trivy.rbac.enabled | bool | `true` | Create RBAC resources |
 | plugin.trivy.securityContext.runAsUser | int | `1234` |  |

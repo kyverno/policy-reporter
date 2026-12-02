@@ -945,7 +945,7 @@ func EmailReportFilterFromConfig(client namespaces.Client, config EmailReportFil
 		client,
 		ToRuleSet(config.Namespaces),
 		ToRuleSet(config.Sources),
-	)
+	).WithPolicies(ToRuleSet(config.Policies))
 }
 
 func ToRuleSet(filter ValueFilter) validate.RuleSets {
