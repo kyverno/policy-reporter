@@ -1,6 +1,9 @@
 package config
 
-import "github.com/kyverno/policy-reporter/pkg/target"
+import (
+	"github.com/kyverno/policy-reporter/pkg/mcp"
+	"github.com/kyverno/policy-reporter/pkg/target"
+)
 
 type ValueFilter struct {
 	Include  []string       `mapstructure:"include"`
@@ -98,8 +101,9 @@ type API struct {
 
 // MCP configuration
 type MCP struct {
-	Port    int  `mapstructure:"port"`
-	Enabled bool `mapstructure:"enabled"`
+	Port    int             `mapstructure:"port"`
+	Enabled bool            `mapstructure:"enabled"`
+	OAuth   mcp.OAuthConfig `mapstructure:"oauth"`
 }
 
 // REST configuration

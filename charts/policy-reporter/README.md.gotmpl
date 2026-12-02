@@ -34,6 +34,31 @@ Liveness uses `/healthz`; readiness uses `/ready`. If you override the probes, u
 
 Failed writes receive bounded retries. If retries are exhausted, initialization remains incomplete until a later event or restart successfully processes the pending reports; check the database error logs. Completion is retained across periodic informer restarts. This option covers initial loading, not a continuously consistent snapshot of the cluster.
 
+## Securing the MCP endpoint
+
+Enable OAuth to require a signed bearer access token on each MCP request.
+Configure your authorization server to issue JWT access tokens for a dedicated
+Policy Reporter audience. Use an HTTPS ingress or reverse proxy to terminate TLS
+and route both `/mcp` and `/.well-known/oauth-protected-resource/mcp` to the MCP
+service. Restrict direct access to the internal HTTP port.
+
+```yaml
+mcp:
+  enabled: true
+  oauth:
+    enabled: true
+    issuer: https://id.example.org/realms/operations
+    resourceURL: https://reports.example.org/mcp
+    scopes: [reports:read]
+```
+
+The issuer must publish OpenID Connect discovery and HTTPS JWKS endpoints.
+The verifier accepts signed RFC 9068 or Keycloak JWT bearer access tokens.
+The expected audience defaults to `resourceURL`. Set `mcp.oauth.audience` if
+your provider uses a different dedicated resource identifier. Every configured
+scope must appear in the token. OAuth is opt-in, and discovery failures prevent
+an OAuth-enabled MCP server from starting.
+
 ## Policy Reporter UI
 
 You can use the Policy Reporter as standalone Application along with the optional UI SubChart.

@@ -201,6 +201,17 @@ mcp:
   enabled: false
   # -- Port for the MCP Server
   port: 9090
+  oauth:
+    # -- Require an OAuth bearer access token for MCP requests
+    enabled: false
+    # -- HTTPS OpenID Connect issuer URL
+    issuer: ""
+    # -- Public HTTPS URL of the MCP endpoint
+    resourceURL: ""
+    # -- Expected access token audience. Defaults to resourceURL.
+    audience: ""
+    # -- Scopes required on every MCP request
+    scopes: []
 
 metrics:
   # -- Enables Prometheus Metrics
