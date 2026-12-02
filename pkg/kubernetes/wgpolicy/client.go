@@ -31,6 +31,7 @@ type wgpolicyReportClient struct {
 	stopChan     chan struct{}
 	periodicSync bool
 	syncInterval time.Duration
+	resyncPeriod time.Duration
 	cache        prcache.Cache
 }
 
@@ -55,7 +56,7 @@ func (k *wgpolicyReportClient) HasProcessedInitialReports() bool {
 }
 
 func (k *wgpolicyReportClient) Sync(stopper chan struct{}) error {
-	factory := metadatainformer.NewSharedInformerFactory(k.metaClient, 15*time.Minute)
+	factory := metadatainformer.NewSharedInformerFactory(k.metaClient, k.resyncPeriod)
 	type sourceInformer struct {
 		source       string
 		informer     cache.SharedIndexInformer
@@ -182,7 +183,7 @@ func (k *wgpolicyReportClient) configureInformer(informer cache.SharedIndexInfor
 }
 
 // NewPolicyReportClient new Client for Policy Report Kubernetes API
-func NewPolicyReportClient(metaClient metadata.Interface, reportFilter *report.MetaFilter, queue *WGPolicyQueue, periodicSync bool, syncInterval time.Duration, cache prcache.Cache, waitForInitialReports bool) report.PolicyReportClient {
+func NewPolicyReportClient(metaClient metadata.Interface, reportFilter *report.MetaFilter, queue *WGPolicyQueue, resyncPeriod time.Duration, periodicSync bool, syncInterval time.Duration, cache prcache.Cache, waitForInitialReports bool) report.PolicyReportClient {
 	if waitForInitialReports {
 		sources := []string{"reports"}
 		if !reportFilter.DisableClusterReports() {
@@ -197,6 +198,7 @@ func NewPolicyReportClient(metaClient metadata.Interface, reportFilter *report.M
 		reportFilter: reportFilter,
 		periodicSync: periodicSync,
 		syncInterval: syncInterval,
+		resyncPeriod: resyncPeriod,
 		cache:        cache,
 	}
 }

@@ -21,6 +21,7 @@ func createCMD() *cobra.Command {
 	cmd.Flags().StringP("template-dir", "t", "./templates", "template directory for email reports")
 	cmd.Flags().String("lease-name", "policy-reporter", "name of the LeaseLock")
 	cmd.Flags().String("pod-name", "policy-reporter", "name of the pod, used for leaderelection")
+	cmd.Flags().Duration("report-resync-period", config.DefaultReportResyncPeriod, "report informer resync period")
 
 	return cmd
 }

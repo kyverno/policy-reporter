@@ -1,6 +1,13 @@
 package config
 
-import "github.com/kyverno/policy-reporter/pkg/target"
+import (
+	"time"
+
+	"github.com/kyverno/policy-reporter/pkg/target"
+)
+
+// DefaultReportResyncPeriod preserves the existing report informer resync interval.
+const DefaultReportResyncPeriod = 15 * time.Minute
 
 type ValueFilter struct {
 	Include  []string       `mapstructure:"include"`
@@ -252,4 +259,6 @@ type Config struct {
 	CRD             CRD                `mapstructure:"crd"`
 	PeriodicSync    PeriodicSyncConfig `mapstructure:"periodicSync"`
 	AutoMemoryLimit AutoMemoryLimit    `mapstructure:"autoMemoryLimit"`
+
+	ReportResyncPeriod time.Duration `mapstructure:"reportResyncPeriod"`
 }

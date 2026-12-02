@@ -20,6 +20,7 @@ func Load(cmd *cobra.Command) (*Config, error) {
 	v.SetDefault("leaderElection.leaseDuration", 15)
 	v.SetDefault("leaderElection.renewDeadline", 10)
 	v.SetDefault("leaderElection.retryPeriod", 2)
+	v.SetDefault("reportResyncPeriod", DefaultReportResyncPeriod)
 
 	cfgFile := ""
 
@@ -44,6 +45,10 @@ func Load(cmd *cobra.Command) (*Config, error) {
 
 	if flag := cmd.Flags().Lookup("worker"); flag != nil {
 		v.BindPFlag("worker", flag)
+	}
+
+	if flag := cmd.Flags().Lookup("report-resync-period"); flag != nil {
+		v.BindPFlag("reportResyncPeriod", flag)
 	}
 
 	if flag := cmd.Flags().Lookup("kubeconfig"); flag != nil {
@@ -145,6 +150,9 @@ func Load(cmd *cobra.Command) (*Config, error) {
 
 	if err := v.Unmarshal(c); err != nil {
 		return nil, err
+	}
+	if c.ReportResyncPeriod < 0 {
+		return nil, fmt.Errorf("reportResyncPeriod must be non-negative; use 0 to disable resync")
 	}
 	for _, report := range []struct {
 		name   string

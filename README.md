@@ -27,3 +27,25 @@ kubectl port-forward service/policy-reporter-ui 8082:8080 -n policy-reporter
 ```
 
 Open `http://localhost:8082/` in your browser.
+
+## Report informer resync
+
+The `reportResyncPeriod` setting controls how often the PolicyReport and
+OpenReports informers reprocess locally cached reports. The default is `15m`.
+For example, set the following in the application configuration or Helm values
+to reprocess reports every twelve hours:
+
+```yaml
+reportResyncPeriod: "12h"
+```
+
+Set `reportResyncPeriod: "0"` to disable local periodic resync, or use
+`policyreporter run --report-resync-period=0`. Negative and invalid durations
+are rejected. Initial loading, watches, and watch recovery remain active;
+disabling resync removes periodic retries for unchanged reports after queue
+retries have been exhausted.
+
+This setting does not control the Secret or TargetConfig informers. It is
+independent of `periodicSync`, which clears the result cache and restarts report
+informers. Local resync does not clear result deduplication, so a twelve-hour
+resync does not by itself export a complete snapshot every twelve hours.

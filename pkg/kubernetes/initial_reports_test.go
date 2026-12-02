@@ -77,7 +77,7 @@ func newInitialClient(t *testing.T, family string, publisher report.EventPublish
 		clusterResource = wgclient.CpolrResource
 		reports = []runtime.Object{&pr.PolicyReport{ObjectMeta: m, Results: []pr.PolicyReportResult{{Source: "test", Policy: "example", Result: pr.StatusFail}}}, &pr.ClusterPolicyReport{ObjectMeta: cm, Results: []pr.PolicyReportResult{{Source: "test", Policy: "example", Result: pr.StatusFail}}}}
 		q := wgclient.NewWGPolicyQueue(kubernetes.NewDebouncer(10*time.Millisecond, publisher), work, typed.Wgpolicyk8sV1alpha2(), filter, result.NewReconditioner(nil))
-		h.client = wgclient.NewPolicyReportClient(meta, metaFilter, q, periodic, 30*time.Millisecond, nil, strict)
+		h.client = wgclient.NewPolicyReportClient(meta, metaFilter, q, 15*time.Minute, periodic, 30*time.Millisecond, nil, strict)
 	default:
 		typed := orfake.NewSimpleClientset()
 		h.typed = &typed.Fake
@@ -86,7 +86,7 @@ func newInitialClient(t *testing.T, family string, publisher report.EventPublish
 		clusterResource = orclient.OpenreportsCReport
 		reports = []runtime.Object{&or.Report{ObjectMeta: m, Results: []or.ReportResult{{Source: "test", Policy: "example", Result: "fail"}}}, &or.ClusterReport{ObjectMeta: cm, Results: []or.ReportResult{{Source: "test", Policy: "example", Result: "fail"}}}}
 		q := orclient.NewORQueue(kubernetes.NewDebouncer(10*time.Millisecond, publisher), work, typed.OpenreportsV1alpha1(), filter, result.NewReconditioner(nil))
-		h.client = orclient.NewOpenreportsClient(meta, metaFilter, q, periodic, 30*time.Millisecond, nil, strict)
+		h.client = orclient.NewOpenreportsClient(meta, metaFilter, q, 15*time.Minute, periodic, 30*time.Millisecond, nil, strict)
 	}
 	if seed {
 		for _, obj := range reports {
