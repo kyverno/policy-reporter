@@ -339,6 +339,7 @@ func newRunCMD(version string) *cobra.Command {
 	cmd.PersistentFlags().String("pod-name", "policy-reporter", "name of the pod, used for leaderelection")
 	cmd.PersistentFlags().StringP("template-dir", "t", "./templates", "template directory")
 	cmd.PersistentFlags().Int("worker", 5, "amount of queue worker")
+	cmd.PersistentFlags().Duration("report-resync-period", config.DefaultReportResyncPeriod, "Local resync period for report informers; 0 disables periodic resync without disabling watches")
 	cmd.PersistentFlags().Float32("qps", 20, "K8s RESTClient QPS")
 	cmd.PersistentFlags().Int("burst", 50, "K8s RESTClient burst")
 	cmd.PersistentFlags().Bool("auto-memory-enabled", true, "Enable automatic GOMEMLIMIT configuration based on container or system memory.")

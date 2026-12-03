@@ -1,6 +1,8 @@
 rest:
   waitForInitialReports: {{ .Values.rest.waitForInitialReports }}
 
+reportResyncPeriod: {{ .Values.reportResyncPeriod | quote }}
+
 mcp:
   enabled: {{ .Values.mcp.enabled }}
   port: {{ .Values.mcp.port }}

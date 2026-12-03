@@ -35,6 +35,16 @@ Liveness uses `/healthz`; readiness uses `/ready`. If you override the probes, u
 
 Failed writes receive bounded retries. If retries are exhausted, initialization remains incomplete until a later event or restart successfully processes the pending reports; check the database error logs. Completion is retained across periodic informer restarts. This option covers initial loading, not a continuously consistent snapshot of the cluster.
 
+## Report informer resync
+
+Set `reportResyncPeriod: "12h"` to reprocess locally cached PolicyReport and
+OpenReports metadata every twelve hours. The default is `"15m"`; `"0"` disables
+periodic resync while initial loading, watches, and watch recovery remain active.
+This controls report informers only and is independent of `periodicSync`, which
+clears result deduplication and restarts the informers. Local resync alone does
+not export a full snapshot. Without resync, unchanged reports that exhaust queue
+retries wait for another event or reload before being processed again.
+
 ## Policy Reporter UI
 
 You can use the Policy Reporter as standalone Application along with the optional UI SubChart.
@@ -117,6 +127,7 @@ Open `http://localhost:8082/` in your browser.
 | metrics.filter | object | `{}` | Filter results to reduce cardinality |
 | profiling.enabled | bool | `false` | Enable profiling with pprof |
 | worker | int | `5` | Amount of queue workers for Report resource processing |
+| reportResyncPeriod | string | `"15m"` | Local report informer resync period (Go duration, e.g. 15m or 12h). Set to "0" to disable resync; report watches remain active. Independent of periodicSync. |
 | reportFilter | object | `{}` | Filter Report resources to process |
 | sourceConfig | list | `[]` | Customize source specific logic like result ID generation |
 | sourceFilters[0].selector.sources | list | `["kyverno","KyvernoValidatingPolicy","KyvernoImageValidatingPolicy"]` | select Report by source |

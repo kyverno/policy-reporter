@@ -225,6 +225,9 @@ profiling:
 # -- Amount of queue workers for Report resource processing
 worker: 5
 
+# -- Local report informer resync period (Go duration, e.g. 15m or 12h). Set to "0" to disable resync; report watches remain active. Independent of periodicSync.
+reportResyncPeriod: "15m"
+
 # -- Filter Report resources to process
 reportFilter: {}
   # # -- Filter reports based on an namespace allow- or disallow list, wildcards are supported
