@@ -1014,7 +1014,7 @@ podDisruptionBudget:
 hostAliases: []
 
 # -- Node labels for pod assignment
-# ref: https://kubernetes.io/docs/user-guide/node-selection/
+# ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
 nodeSelector: {}
 
 # -- Tolerations for pod assignment
@@ -2315,7 +2315,7 @@ monitoring:
 
     grafanaDashboard:
       # -- Create GrafanaDashboard custom resource referencing to the configMap.
-      # according to https://grafana-operator.github.io/grafana-operator/docs/examples/dashboard_from_configmap/readme/
+      # according to https://grafana.github.io/grafana-operator/docs/examples/dashboard/configmap/readme/
       enabled: false
       # -- Dashboard folder
       folder: kyverno
