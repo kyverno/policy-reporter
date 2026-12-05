@@ -21,7 +21,7 @@ helm repo update
 
 ### Basic Installation
 
-The basic installation provides an Prometheus Metrics Endpoint and different REST APIs, for more details have a look at the [Documentation](https://kyverno.github.io/policy-reporter/guide/02-getting-started).
+The basic installation provides an Prometheus Metrics Endpoint and different REST APIs, for more details have a look at the [Documentation](https://kyverno.github.io/policy-reporter-docs/getting-started/installation.html).
 
 ```bash
 helm install policy-reporter policy-reporter/policy-reporter -n policy-reporter --create-namespace
@@ -420,7 +420,7 @@ Open `http://localhost:8082/` in your browser.
 | podDisruptionBudget.minAvailable | int | `1` | Configures the minimum available pods for policy-reporter disruptions. Cannot be used if `maxUnavailable` is set. |
 | podDisruptionBudget.maxUnavailable | string | `nil` | Configures the maximum unavailable pods for policy-reporter disruptions. Cannot be used if `minAvailable` is set. |
 | hostAliases | list | `[]` | Additional hostname mappings for Policy Reporter pods |
-| nodeSelector | object | `{}` | Node labels for pod assignment ref: https://kubernetes.io/docs/user-guide/node-selection/ |
+| nodeSelector | object | `{}` | Node labels for pod assignment ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/ |
 | tolerations | list | `[]` | Tolerations for pod assignment ref: https://kubernetes.io/docs/concepts/configuration/taint-and-toleration/ |
 | affinity | object | `{}` | Anti-affinity to disallow deploying client and master nodes on the same worker node |
 | topologySpreadConstraints | list | `[]` | Topology Spread Constraints to better spread pods |
@@ -783,7 +783,7 @@ Open `http://localhost:8082/` in your browser.
 | monitoring.grafana.datasource.label | string | `"Prometheus"` | Grafana Datasource Label |
 | monitoring.grafana.datasource.pluginId | string | `"prometheus"` | Grafana Datasource PluginId |
 | monitoring.grafana.datasource.pluginName | string | `"Prometheus"` | Grafana Datasource PluginName |
-| monitoring.grafana.grafanaDashboard.enabled | bool | `false` | Create GrafanaDashboard custom resource referencing to the configMap. according to https://grafana-operator.github.io/grafana-operator/docs/examples/dashboard_from_configmap/readme/ |
+| monitoring.grafana.grafanaDashboard.enabled | bool | `false` | Create GrafanaDashboard custom resource referencing to the configMap. according to https://grafana.github.io/grafana-operator/docs/examples/dashboard/configmap/readme/ |
 | monitoring.grafana.grafanaDashboard.folder | string | `"kyverno"` | Dashboard folder |
 | monitoring.grafana.grafanaDashboard.allowCrossNamespaceImport | bool | `true` | Allow cross Namespace import |
 | monitoring.grafana.grafanaDashboard.matchLabels | object | `{"dashboards":"grafana"}` | Label match selector |
