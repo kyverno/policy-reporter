@@ -1,7 +1,10 @@
 package target_test
 
 import (
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -13,6 +16,15 @@ import (
 	"github.com/kyverno/policy-reporter/pkg/target/slack"
 	"github.com/kyverno/policy-reporter/pkg/target/webhook"
 )
+
+type heartbeatClient struct {
+	target.Client
+	heartbeats atomic.Int64
+}
+
+func (h *heartbeatClient) SendHeartbeat() {
+	h.heartbeats.Add(1)
+}
 
 func TestCollection(t *testing.T) {
 	t.Parallel()
@@ -166,4 +178,134 @@ func TestCollectionUpdate(t *testing.T) {
 		assert.NotNil(t, collection.Client("second"))
 		assert.Nil(t, collection.Client("first"))
 	})
+}
+
+func TestCollectionConcurrency(t *testing.T) {
+	t.Parallel()
+
+	collection := target.NewCollection()
+	keys := []string{"t0", "t1", "t2"}
+	ids := []string{uuid.NewString(), uuid.NewString(), uuid.NewString()}
+
+	newTarget := func(id string) *target.Target {
+		return &target.Target{
+			ID:           id,
+			Type:         target.Slack,
+			Client:       slack.NewClient(slack.Options{ClientOptions: target.ClientOptions{Name: "slack"}}),
+			Config:       &targetconfig.Config[v1alpha1.SlackOptions]{Name: "slack"},
+			ParentConfig: &targetconfig.Config[v1alpha1.SlackOptions]{},
+		}
+	}
+
+	var wg sync.WaitGroup
+	for g := 0; g < 8; g++ {
+		wg.Add(2)
+		go func(worker int) {
+			defer wg.Done()
+			for i := 0; i < 50; i++ {
+				idx := (worker + i) % len(ids)
+				switch i % 3 {
+				case 0:
+					collection.AddTarget(keys[idx], newTarget(ids[idx]))
+				case 1:
+					collection.Update(newTarget(ids[idx]))
+				case 2:
+					collection.RemoveTarget(keys[idx])
+				}
+			}
+		}(g)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < 50; i++ {
+				_ = collection.Targets()
+				_ = collection.Clients()
+				_ = collection.Length()
+				_ = collection.SingleSendClients()
+				_ = collection.BatchSendClients()
+				_ = collection.SyncClients()
+			}
+		}()
+	}
+
+	wg.Wait()
+}
+
+func TestCollectionKeepalive(t *testing.T) {
+	t.Parallel()
+
+	newHeartbeatTarget := func(id string) (*target.Target, *heartbeatClient) {
+		hc := &heartbeatClient{
+			Client: slack.NewClient(slack.Options{ClientOptions: target.ClientOptions{Name: "slack"}}),
+		}
+
+		return &target.Target{
+			ID:           id,
+			Type:         target.Slack,
+			Client:       hc,
+			Keepalive:    5 * time.Millisecond,
+			Config:       &targetconfig.Config[v1alpha1.SlackOptions]{Name: "slack"},
+			ParentConfig: &targetconfig.Config[v1alpha1.SlackOptions]{},
+		}, hc
+	}
+
+	tests := []struct {
+		name          string
+		expectStopped bool
+		apply         func(c *target.Collection, key string, existing, replacement *target.Target)
+	}{
+		{
+			name:          "stops old keepalive when replaced via AddTarget",
+			expectStopped: true,
+			apply: func(c *target.Collection, key string, _, replacement *target.Target) {
+				c.AddTarget(key, replacement)
+			},
+		},
+		{
+			name:          "stops old keepalive when replaced via Update",
+			expectStopped: true,
+			apply: func(c *target.Collection, _ string, _, replacement *target.Target) {
+				c.Update(replacement)
+			},
+		},
+		{
+			name:          "keeps keepalive running when same instance is re-added",
+			expectStopped: false,
+			apply: func(c *target.Collection, key string, existing, _ *target.Target) {
+				c.AddTarget(key, existing)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			collection := target.NewCollection()
+			id := uuid.NewString()
+
+			oldTarget, oldClient := newHeartbeatTarget(id)
+			oldTarget.StartKeepalive()
+			t.Cleanup(oldTarget.StopKeepalive)
+
+			assert.Eventually(t, func() bool {
+				return oldClient.heartbeats.Load() > 0
+			}, time.Second, 2*time.Millisecond)
+
+			collection.AddTarget("target-config", oldTarget)
+			newTarget, _ := newHeartbeatTarget(id)
+			tt.apply(collection, "target-config", oldTarget, newTarget)
+
+			if tt.expectStopped {
+				time.Sleep(15 * time.Millisecond)
+				countAfterStop := oldClient.heartbeats.Load()
+				time.Sleep(30 * time.Millisecond)
+				assert.Equal(t, countAfterStop, oldClient.heartbeats.Load())
+			} else {
+				before := oldClient.heartbeats.Load()
+				assert.Eventually(t, func() bool {
+					return oldClient.heartbeats.Load() > before
+				}, time.Second, 2*time.Millisecond)
+			}
+		})
+	}
 }
