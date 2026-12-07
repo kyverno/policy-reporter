@@ -307,6 +307,7 @@ func (r *Resolver) ORQueue() (*orclient.ORQueue, error) {
 			return report.SourceValidation{
 				Selector:              report.ReportSelector(f.Selector),
 				Kinds:                 ToRuleSet(f.Kinds),
+				Resources:             ToRuleSet(f.Resources),
 				Sources:               ToRuleSet(f.Sources),
 				Namespaces:            ToRuleSet(f.Namespaces),
 				UncontrolledOnly:      f.UncontrolledOnly,
