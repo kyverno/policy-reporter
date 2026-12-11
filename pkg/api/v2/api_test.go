@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -529,5 +530,47 @@ func TestV2(t *testing.T) {
 				},
 			})
 		}
+	})
+}
+
+type fakeNamespaceClient struct {
+	called bool
+	list   []string
+	err    error
+}
+
+func (f *fakeNamespaceClient) List(_ context.Context, _ map[string]string) ([]string, error) {
+	f.called = true
+	return f.list, f.err
+}
+
+func TestResolveNamespaceSelector(t *testing.T) {
+	gin.SetMode(gin.ReleaseMode)
+
+	t.Run("invalid JSON returns 400 and skips List", func(t *testing.T) {
+		client := &fakeNamespaceClient{}
+		server := api.NewServer(gin.New(), v2.WithAPI(nil, client, target.Targets{}))
+
+		req, _ := http.NewRequest("POST", "/v2/namespaces/resolve-selector", bytes.NewBufferString("{invalid-json"))
+		w := httptest.NewRecorder()
+
+		server.Serve(w, req)
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.False(t, client.called)
+	})
+
+	t.Run("List error returns 500 without success body", func(t *testing.T) {
+		client := &fakeNamespaceClient{err: errors.New("k8s error")}
+		server := api.NewServer(gin.New(), v2.WithAPI(nil, client, target.Targets{}))
+
+		req, _ := http.NewRequest("POST", "/v2/namespaces/resolve-selector", bytes.NewBufferString(`{"team":"team-a"}`))
+		w := httptest.NewRecorder()
+
+		server.Serve(w, req)
+
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
+		assert.True(t, client.called)
+		assert.Empty(t, w.Body.String())
 	})
 }
