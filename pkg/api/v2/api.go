@@ -67,12 +67,14 @@ func (h *APIHandler) ResolveNamespaceSelector(ctx *gin.Context) {
 	if err := ctx.BindJSON(&selector); err != nil {
 		zap.L().Error("resolve namespace selector: failed to convert request body", zap.Error(err))
 		ctx.AbortWithError(http.StatusBadRequest, errors.New("invalid selector content"))
+		return
 	}
 
 	list, err := h.nsClient.List(ctx, selector)
 	if err != nil {
 		zap.L().Error("resolve namespace selector: failed to list namespaces", zap.Error(err))
 		ctx.AbortWithError(http.StatusInternalServerError, errors.New("failed to list namespaces"))
+		return
 	}
 
 	if len(list) == 0 {
