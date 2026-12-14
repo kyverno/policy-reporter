@@ -112,13 +112,15 @@ func (t *Target) StopKeepalive() {
 }
 
 type Collection struct {
-	mx      *sync.Mutex
-	clients []Client
+	mx      *sync.RWMutex
 	targets map[string]*Target
 }
 
 func (c *Collection) AddTarget(key string, t *Target) {
 	c.mx.Lock()
+	if existing, exists := c.targets[key]; exists && existing != nil && existing != t {
+		existing.StopKeepalive()
+	}
 	c.targets[key] = t
 	c.mx.Unlock()
 }
@@ -144,8 +146,11 @@ func (c *Collection) Update(t *Target) {
 		}
 	}
 
+	if existing, exists := c.targets[key]; exists && existing != nil && existing != t {
+		existing.StopKeepalive()
+	}
+
 	c.targets[key] = t
-	c.clients = make([]Client, 0)
 }
 
 func (c *Collection) Reset(ctx context.Context) bool {
@@ -161,17 +166,21 @@ func (c *Collection) Reset(ctx context.Context) bool {
 }
 
 func (c *Collection) Targets() []*Target {
+	c.mx.RLock()
+	defer c.mx.RUnlock()
+
 	return helper.ToList(c.targets)
 }
 
 func (c *Collection) Clients() []Client {
+	c.mx.RLock()
+	defer c.mx.RUnlock()
+
 	filterFunc := func(t *Target) Client {
 		return t.Client
 	}
 
-	c.clients = helper.MapSlice(c.targets, filterFunc)
-
-	return c.clients
+	return helper.MapSlice(c.targets, filterFunc)
 }
 
 func (c *Collection) Client(name string) Client {
@@ -211,15 +220,17 @@ func (c *Collection) Empty() bool {
 }
 
 func (c *Collection) Length() int {
+	c.mx.RLock()
+	defer c.mx.RUnlock()
+
 	return len(c.targets)
 }
 
 // NewCollection creates a new target Collection.
 func NewCollection(targets ...*Target) *Collection {
 	collection := &Collection{
-		clients: make([]Client, 0),
 		targets: make(map[string]*Target, 0),
-		mx:      new(sync.Mutex),
+		mx:      new(sync.RWMutex),
 	}
 
 	for _, t := range targets {
