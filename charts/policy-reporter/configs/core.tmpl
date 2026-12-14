@@ -83,7 +83,7 @@ target:
 
   googleChat:
     {{- include "target.webhook" .Values.target.googleChat | nindent 4 }}
-    {{- if and .Values.target.webhook .Values.target.googleChat.channels }}
+    {{- if and .Values.target.googleChat .Values.target.googleChat.channels }}
     channels:
       {{- range .Values.target.googleChat.channels }}
       -

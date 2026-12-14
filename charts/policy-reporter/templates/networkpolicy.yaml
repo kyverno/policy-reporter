@@ -22,7 +22,7 @@ spec:
         matchLabels: {{- include "ui.selectorLabels" . | nindent 10 }}
     ports:
     - protocol: TCP
-      port: {{ .Values.ui.service.port }}
+      port: {{ .Values.port.number }}
   {{- end }}
   {{- if .Values.plugin.trivy.enabled }}
   - from:
@@ -30,7 +30,7 @@ spec:
         matchLabels: {{- include "trivy-plugin.selectorLabels" . | nindent 10 }}
     ports:
     - protocol: TCP
-      port: {{ .Values.plugin.trivy.service.port }}
+      port: {{ .Values.port.number }}
   {{- end }}
   {{- with .Values.networkPolicy.ingress }}
     {{- toYaml . | nindent 2 }}
