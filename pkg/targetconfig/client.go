@@ -98,7 +98,14 @@ func (c *Client) ConfigureInformer() {
 			c.collection.AddTarget(tc.Name, t)
 		},
 		DeleteFunc: func(obj interface{}) {
-			tc := obj.(*v1alpha1.TargetConfig)
+			if tombstone, ok := obj.(cache.DeletedFinalStateUnknown); ok {
+				obj = tombstone.Obj
+			}
+			tc, ok := obj.(*v1alpha1.TargetConfig)
+			if !ok || tc == nil {
+				zap.L().Warn("unexpected object type in delete handler")
+				return
+			}
 			zap.L().Info("delete target", zap.String("name", tc.Name))
 
 			c.collection.RemoveTarget(tc.Name)
