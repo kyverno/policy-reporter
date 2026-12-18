@@ -3,6 +3,7 @@ package config
 import (
 	"time"
 
+	"github.com/kyverno/policy-reporter/pkg/mcp"
 	"github.com/kyverno/policy-reporter/pkg/target"
 )
 
@@ -105,8 +106,9 @@ type API struct {
 
 // MCP configuration
 type MCP struct {
-	Port    int  `mapstructure:"port"`
-	Enabled bool `mapstructure:"enabled"`
+	Port    int             `mapstructure:"port"`
+	Enabled bool            `mapstructure:"enabled"`
+	OAuth   mcp.OAuthConfig `mapstructure:"oauth"`
 }
 
 // REST configuration

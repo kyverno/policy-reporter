@@ -1,12 +1,39 @@
 package config_test
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/spf13/cobra"
+	"github.com/stretchr/testify/require"
 
 	"github.com/kyverno/policy-reporter/pkg/config"
 )
+
+func TestLoadMCPOAuth(t *testing.T) {
+	t.Parallel()
+	file := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(file, []byte(`mcp:
+  enabled: true
+  oauth:
+    enabled: true
+    issuer: https://id.example.test
+    resourceURL: https://reports.example.test/mcp
+    audience: policy-reporter
+    scopes: [reports:read]
+`), 0o600))
+	cmd := createCMD()
+	require.NoError(t, cmd.Flags().Set("config", file))
+	loaded, err := config.Load(cmd)
+	require.NoError(t, err)
+	require.True(t, loaded.MCP.Enabled)
+	require.True(t, loaded.MCP.OAuth.Enabled)
+	require.Equal(t, "https://id.example.test", loaded.MCP.OAuth.Issuer)
+	require.Equal(t, "https://reports.example.test/mcp", loaded.MCP.OAuth.ResourceURL)
+	require.Equal(t, "policy-reporter", loaded.MCP.OAuth.Audience)
+	require.Equal(t, []string{"reports:read"}, loaded.MCP.OAuth.Scopes)
+}
 
 func createCMD() *cobra.Command {
 	cmd := &cobra.Command{}
