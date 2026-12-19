@@ -2,7 +2,7 @@ package secrets
 
 import (
 	"fmt"
-	"sync"
+	"sync/atomic"
 	"time"
 
 	"go.uber.org/zap"
@@ -23,15 +23,14 @@ type Informer interface {
 
 type informer struct {
 	metaClient metadata.Interface
-	synced     bool
-	mx         *sync.Mutex
+	synced     atomic.Bool
 	stopChan   chan struct{}
 	factory    target.Factory
 	namespace  string
 }
 
 func (k *informer) HasSynced() bool {
-	return k.synced
+	return k.synced.Load()
 }
 
 func (k *informer) Sync(targets *target.Collection, stopper chan struct{}) error {
@@ -47,7 +46,7 @@ func (k *informer) Sync(targets *target.Collection, stopper chan struct{}) error
 		return fmt.Errorf("failed to sync secrets")
 	}
 
-	k.synced = true
+	k.synced.Store(true)
 
 	zap.L().Info("secret informer sync completed")
 
@@ -68,7 +67,7 @@ func (k *informer) configureInformer(targets *target.Collection, informer cache.
 	})
 
 	informer.SetWatchErrorHandler(func(_ *cache.Reflector, _ error) {
-		k.synced = false
+		k.synced.Store(false)
 	})
 
 	return informer
@@ -101,6 +100,17 @@ func (k *informer) UpdateTarget(t *target.Target, secret string) *target.Target 
 		updatedTarget = createClients(t.Config, t.ParentConfig, k.factory.CreateSecurityHubTarget)
 	case target.GCS:
 		updatedTarget = createClients(t.Config, t.ParentConfig, k.factory.CreateGCSTarget)
+	case target.Jira:
+		updatedTarget = createClients(t.Config, t.ParentConfig, k.factory.CreateJiraTarget)
+	case target.AlertManager:
+		updatedTarget = createClients(t.Config, t.ParentConfig, k.factory.CreateAlertManagerTarget)
+	case target.Splunk:
+		updatedTarget = createClients(t.Config, t.ParentConfig, k.factory.CreateSplunkTarget)
+	}
+
+	if updatedTarget == nil {
+		zap.L().Warn("failed to rebuild target on secret update, keeping existing target", zap.String("target", t.ID), zap.String("type", t.Type))
+		return t
 	}
 
 	updatedTarget.ID = t.ID
@@ -112,7 +122,6 @@ func (k *informer) UpdateTarget(t *target.Target, secret string) *target.Target 
 func NewInformer(metaClient metadata.Interface, factory target.Factory, namespace string) Informer {
 	return &informer{
 		metaClient: metaClient,
-		mx:         new(sync.Mutex),
 		factory:    factory,
 		namespace:  namespace,
 	}
