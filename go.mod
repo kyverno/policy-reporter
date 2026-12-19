@@ -45,11 +45,11 @@ require (
 	golang.org/x/sync v0.25.0
 	golang.org/x/text v0.44.0
 	google.golang.org/api v0.318.0
-	k8s.io/api v0.37.1
+	k8s.io/api v0.37.4
 	k8s.io/apiextensions-apiserver v0.37.1
 	k8s.io/apimachinery v0.37.4
-	k8s.io/client-go v0.37.1
-	k8s.io/kube-aggregator v0.37.1
+	k8s.io/client-go v0.37.4
+	k8s.io/kube-aggregator v0.37.4
 	sigs.k8s.io/yaml v1.6.0
 	zgo.at/zcache/v2 v2.4.1
 )
