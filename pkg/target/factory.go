@@ -22,4 +22,5 @@ type Factory interface {
 	CreateSecurityHubTarget(config, parent *targetconfig.Config[v1alpha1.SecurityHubOptions]) *Target
 	CreateGCSTarget(config, parent *targetconfig.Config[v1alpha1.GCSOptions]) *Target
 	CreateSplunkTarget(config, parent *targetconfig.Config[v1alpha1.SplunkOptions]) *Target
+	CreateAlertManagerTarget(config, parent *targetconfig.Config[v1alpha1.HostOptions]) *Target
 }
