@@ -169,6 +169,10 @@ func (e *client) sendV2(summary string, result openreports.ResultAdapter, labels
 		zap.L().Debug("JIRA issue created", zap.String("key", s.Key), zap.String("id", s.ID))
 	}
 
+	if resp == nil {
+		return nil, err
+	}
+
 	return resp.Response, err
 }
 
@@ -262,6 +266,10 @@ func (e *client) sendV3(summary string, result openreports.ResultAdapter, labels
 	s, resp, err := e.jiraV3.Issue.Create(context.Background(), issue, e.jiraCustomFields())
 	if err == nil {
 		zap.L().Debug("JIRA issue created", zap.String("key", s.Key), zap.String("id", s.ID))
+	}
+
+	if resp == nil {
+		return nil, err
 	}
 
 	return resp.Response, err

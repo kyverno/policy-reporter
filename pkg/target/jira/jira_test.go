@@ -5,9 +5,13 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/kyverno/policy-reporter/pkg/fixtures"
 	"github.com/kyverno/policy-reporter/pkg/target"
@@ -256,4 +260,38 @@ func Test_JiraTarget(t *testing.T) {
 
 		assert.Equal(t, target.SingleSend, client.Type())
 	})
+}
+
+func Test_JiraTarget_NilResponseOnRequestFailure(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	host := srv.URL
+	srv.Close()
+
+	for _, apiVersion := range []string{"v2", "v3"} {
+		t.Run(apiVersion, func(t *testing.T) {
+			obs, logs := observer.New(zap.ErrorLevel)
+			restore := zap.ReplaceGlobals(zap.New(obs))
+			defer restore()
+
+			client, err := jira.NewClient(jira.Options{
+				ClientOptions: target.ClientOptions{
+					Name: "Jira",
+				},
+				Host:       host,
+				Username:   "test-user",
+				Password:   "test-password",
+				ProjectKey: "TEST",
+				IssueType:  "Task",
+				APIVersion: apiVersion,
+				HTTPClient: &http.Client{},
+			})
+			require.NoError(t, err)
+
+			assert.NotPanics(t, func() {
+				client.Send(fixtures.DefaultPolicyReport, fixtures.CompleteTargetSendResult)
+			})
+
+			assert.Equal(t, 1, logs.FilterMessage("Jira: PUSH FAILED").Len())
+		})
+	}
 }
