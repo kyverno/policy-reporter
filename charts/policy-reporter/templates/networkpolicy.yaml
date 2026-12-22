@@ -24,6 +24,14 @@ spec:
     - protocol: TCP
       port: {{ .Values.port.number }}
   {{- end }}
+  {{- if .Values.plugin.kyverno.enabled }}
+  - from:
+    - podSelector:
+        matchLabels: {{- include "kyverno-plugin.selectorLabels" . | nindent 10 }}
+    ports:
+    - protocol: TCP
+      port: {{ .Values.port.number }}
+  {{- end }}
   {{- if .Values.plugin.trivy.enabled }}
   - from:
     - podSelector:
