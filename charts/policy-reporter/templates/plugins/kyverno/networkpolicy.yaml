@@ -16,8 +16,15 @@ spec:
   ingress:
     {{- toYaml . | nindent 2 }}
   {{- end }}
-  {{- with .Values.plugin.kyverno.networkPolicy.egress }}
   egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          {{- include "policyreporter.selectorLabels" . | nindent 10 }}
+    ports:
+    - protocol: TCP
+      port: {{ .Values.port.number }}
+  {{- with .Values.plugin.kyverno.networkPolicy.egress }}
     {{- toYaml . | nindent 2 }}
   {{- end }}
 {{- end }}
