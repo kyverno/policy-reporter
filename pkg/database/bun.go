@@ -4,8 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	_ "github.com/mattn/go-sqlite3"
@@ -312,12 +312,15 @@ func (s *Store) FetchResourceCategories(ctx context.Context, resource string, fi
 
 func (s *Store) FetchProperty(ctx context.Context, property string, filter Filter) ([]ResultProperty, error) {
 	result := make([]ResultProperty, 0)
+	if strings.ContainsAny(property, `"\`) || strings.HasPrefix(property, "$") {
+		return result, nil
+	}
 
 	err := FromQuery(
 		s.db.NewSelect().
 			Model(&result).
 			Distinct().
-			ColumnExpr(fmt.Sprintf("resource_namespace, properties->>'%s' as property", property))).
+			ColumnExpr("resource_namespace, properties->>? as property", property)).
 		FilterMap(map[string][]string{
 			"category":           filter.Categories,
 			"source":             filter.Sources,
@@ -327,7 +330,7 @@ func (s *Store) FetchProperty(ctx context.Context, property string, filter Filte
 			"resource_namespace": filter.Namespaces,
 		}).
 		GetQuery().
-		Where(fmt.Sprintf("properties->'%s' IS NOT NULL", property)).
+		Where("properties->? IS NOT NULL", property).
 		Scan(ctx)
 
 	return result, err

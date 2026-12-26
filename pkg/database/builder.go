@@ -159,24 +159,50 @@ func (q *QueryBuilder) SelectStatusSummaries() *QueryBuilder {
 	return q
 }
 
-func (q *QueryBuilder) HasStatusResults(status []string) *QueryBuilder {
-	if len(status) == 0 {
+var allowedStatusColumns = map[string]string{
+	"pass":  "pass",
+	"warn":  "warn",
+	"fail":  "fail",
+	"error": "error",
+	"skip":  "skip",
+}
+
+var allowedSeverityColumns = map[string]string{
+	"info":     "info",
+	"low":      "low",
+	"medium":   "medium",
+	"high":     "high",
+	"critical": "critical",
+	"unknown":  "unknown",
+}
+
+func (q *QueryBuilder) hasAnyColumn(values []string, allowed map[string]string) *QueryBuilder {
+	if len(values) == 0 {
 		return q
 	}
 
-	q.query.Where("(" + strings.Join(status, "+") + ") > 0")
+	cols := make([]string, 0, len(values))
+	for _, v := range values {
+		if col, ok := allowed[strings.ToLower(v)]; ok {
+			cols = append(cols, col)
+		}
+	}
+	if len(cols) == 0 {
+		q.query.Where("1 = 0")
+		return q
+	}
+
+	q.query.Where("(" + strings.Join(cols, "+") + ") > 0")
 
 	return q
 }
 
+func (q *QueryBuilder) HasStatusResults(status []string) *QueryBuilder {
+	return q.hasAnyColumn(status, allowedStatusColumns)
+}
+
 func (q *QueryBuilder) HasSeverityResults(severities []string) *QueryBuilder {
-	if len(severities) == 0 {
-		return q
-	}
-
-	q.query.Where("(" + strings.Join(severities, "+") + ") > 0")
-
-	return q
+	return q.hasAnyColumn(severities, allowedSeverityColumns)
 }
 
 func (q *QueryBuilder) SelectSeveritySummaries() *QueryBuilder {
@@ -186,11 +212,19 @@ func (q *QueryBuilder) SelectSeveritySummaries() *QueryBuilder {
 }
 
 func (q *QueryBuilder) Pagination(pagination Pagination) *QueryBuilder {
-	sortExpr := make([]string, 0, len(pagination.SortBy))
-	for _, sort := range pagination.SortBy {
-		sortExpr = append(sortExpr, fmt.Sprintf("%s %s", sort, pagination.Direction))
+	direction := "ASC"
+	if strings.EqualFold(pagination.Direction, "DESC") {
+		direction = "DESC"
 	}
-	q.query.OrderExpr(strings.Join(sortExpr, ","))
+
+	if tm, ok := q.query.GetModel().(bun.TableModel); ok && tm.Table() != nil {
+		table := tm.Table()
+		for _, sort := range pagination.SortBy {
+			if table.HasField(sort) {
+				q.query.OrderExpr("? "+direction, bun.Ident(sort))
+			}
+		}
+	}
 
 	if pagination.Page == 0 || pagination.Offset == 0 {
 		return q
@@ -203,35 +237,34 @@ func (q *QueryBuilder) Pagination(pagination Pagination) *QueryBuilder {
 }
 
 func (q *QueryBuilder) FilterReportLabels(labels map[string]string) *QueryBuilder {
-	if len(labels) > 0 {
-		q.query.Join("JOIN policy_report AS pr ON pr.id = policy_report_id")
-
-		for key, value := range labels {
-			q.query.Where(fmt.Sprintf(q.jsonExtractLayout(), key), value)
-		}
-	}
-
-	return q
+	return q.filterLabels(labels)
 }
 
 func (q *QueryBuilder) FilterLabels(labels map[string]string) *QueryBuilder {
-	if len(labels) > 0 {
-		q.query.Join("JOIN policy_report AS pr ON pr.id = policy_report_id")
+	return q.filterLabels(labels)
+}
 
-		for key, value := range labels {
-			q.query.Where(fmt.Sprintf(q.jsonExtractLayout(), key), value)
+func (q *QueryBuilder) filterLabels(labels map[string]string) *QueryBuilder {
+	if len(labels) == 0 {
+		return q
+	}
+
+	q.query.Join("JOIN policy_report AS pr ON pr.id = policy_report_id")
+
+	isPG := q.query.Dialect().Name() == dialect.PG
+	for key, value := range labels {
+		if strings.ContainsAny(key, `"\`) {
+			q.query.Where("1 = 0")
+			return q
+		}
+		if isPG {
+			q.query.Where("(pr.labels->>?) = ?", key, value)
+		} else {
+			q.query.Where("json_extract(pr.labels, ?) = ?", `$."`+key+`"`, value)
 		}
 	}
 
 	return q
-}
-
-func (q *QueryBuilder) jsonExtractLayout() string {
-	if q.query.Dialect().Name() == dialect.PG {
-		return "(pr.labels->>'%s') = ?"
-	}
-
-	return "json_extract(pr.labels, '$.\"%s\"') = ?"
 }
 
 func (q *QueryBuilder) GetQuery() *bun.SelectQuery {
