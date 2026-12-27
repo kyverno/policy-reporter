@@ -154,6 +154,9 @@ func Load(cmd *cobra.Command) (*Config, error) {
 	if c.ReportResyncPeriod < 0 {
 		return nil, fmt.Errorf("reportResyncPeriod must be non-negative; use 0 to disable resync")
 	}
+	if c.PeriodicSync.Enabled && c.PeriodicSync.Interval <= 0 {
+		return nil, fmt.Errorf("periodicSync.interval must be a positive number of minutes when periodicSync is enabled")
+	}
 	for _, report := range []struct {
 		name   string
 		config EmailReport
