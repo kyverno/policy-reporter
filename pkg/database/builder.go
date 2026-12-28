@@ -7,6 +7,8 @@ import (
 
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect"
+
+	"github.com/kyverno/policy-reporter/pkg/openreports"
 )
 
 type QueryBuilder struct {
@@ -159,36 +161,36 @@ func (q *QueryBuilder) SelectStatusSummaries() *QueryBuilder {
 	return q
 }
 
-var allowedStatusColumns = map[string]string{
-	"pass":  "pass",
-	"warn":  "warn",
-	"fail":  "fail",
-	"error": "error",
-	"skip":  "skip",
+var allowedStatusColumns = map[string]bool{
+	openreports.StatusPass:  true,
+	openreports.StatusWarn:  true,
+	openreports.StatusFail:  true,
+	openreports.StatusError: true,
+	openreports.StatusSkip:  true,
 }
 
-var allowedSeverityColumns = map[string]string{
-	"info":     "info",
-	"low":      "low",
-	"medium":   "medium",
-	"high":     "high",
-	"critical": "critical",
-	"unknown":  "unknown",
+var allowedSeverityColumns = map[string]bool{
+	openreports.SeverityInfo:     true,
+	openreports.SeverityLow:      true,
+	openreports.SeverityMedium:   true,
+	openreports.SeverityHigh:     true,
+	openreports.SeverityCritical: true,
+	"unknown":                    true,
 }
 
-func (q *QueryBuilder) hasAnyColumn(values []string, allowed map[string]string) *QueryBuilder {
+func (q *QueryBuilder) hasAnyColumn(values []string, allowed map[string]bool) *QueryBuilder {
 	if len(values) == 0 {
 		return q
 	}
 
 	cols := make([]string, 0, len(values))
 	for _, v := range values {
-		if col, ok := allowed[strings.ToLower(v)]; ok {
-			cols = append(cols, col)
+		key := strings.ToLower(v)
+		if allowed[key] {
+			cols = append(cols, key)
 		}
 	}
 	if len(cols) == 0 {
-		q.query.Where("1 = 0")
 		return q
 	}
 
@@ -237,26 +239,24 @@ func (q *QueryBuilder) Pagination(pagination Pagination) *QueryBuilder {
 }
 
 func (q *QueryBuilder) FilterReportLabels(labels map[string]string) *QueryBuilder {
-	return q.filterLabels(labels)
-}
-
-func (q *QueryBuilder) FilterLabels(labels map[string]string) *QueryBuilder {
-	return q.filterLabels(labels)
-}
-
-func (q *QueryBuilder) filterLabels(labels map[string]string) *QueryBuilder {
 	if len(labels) == 0 {
+		return q
+	}
+
+	valid := make(map[string]string, len(labels))
+	for key, value := range labels {
+		if !strings.ContainsAny(key, `"\`) {
+			valid[key] = value
+		}
+	}
+	if len(valid) == 0 {
 		return q
 	}
 
 	q.query.Join("JOIN policy_report AS pr ON pr.id = policy_report_id")
 
 	isPG := q.query.Dialect().Name() == dialect.PG
-	for key, value := range labels {
-		if strings.ContainsAny(key, `"\`) {
-			q.query.Where("1 = 0")
-			return q
-		}
+	for key, value := range valid {
 		if isPG {
 			q.query.Where("(pr.labels->>?) = ?", key, value)
 		} else {

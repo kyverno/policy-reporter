@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/openreports/reports-api/apis/openreports.io/v1alpha1"
@@ -189,6 +190,8 @@ func TestQueryParamsStatusAndSeverityFilters(t *testing.T) {
 	store, cleanup := seedQueryParamsStore(t)
 	defer cleanup()
 
+	allSorted := []string{"res-error", "res-fail", "res-pass", "res-skip", "res-unknown", "res-warn"}
+
 	cases := []struct {
 		name   string
 		filter Filter
@@ -201,7 +204,7 @@ func TestQueryParamsStatusAndSeverityFilters(t *testing.T) {
 		{name: "status skip", filter: Filter{Status: []string{"skip"}}, want: []string{"res-skip"}},
 		{name: "status multiple", filter: Filter{Status: []string{"warn", "skip"}}, want: []string{"res-skip", "res-warn"}},
 		{name: "status uppercase", filter: Filter{Status: []string{"FAIL"}}, want: []string{"res-fail", "res-unknown"}},
-		{name: "status unknown value", filter: Filter{Status: []string{"banana"}}, want: []string{}},
+		{name: "status unknown value", filter: Filter{Status: []string{"banana"}}, want: allSorted},
 		{name: "status mixed unknown and valid", filter: Filter{Status: []string{"banana", "fail"}}, want: []string{"res-fail", "res-unknown"}},
 
 		{name: "severity info", filter: Filter{Severities: []string{"info"}}, want: []string{"res-pass"}},
@@ -212,7 +215,7 @@ func TestQueryParamsStatusAndSeverityFilters(t *testing.T) {
 		{name: "severity unknown column", filter: Filter{Severities: []string{"unknown"}}, want: []string{"res-unknown"}},
 		{name: "severity multiple", filter: Filter{Severities: []string{"high", "critical"}}, want: []string{"res-error", "res-skip"}},
 		{name: "severity uppercase", filter: Filter{Severities: []string{"HIGH"}}, want: []string{"res-error"}},
-		{name: "severity unknown value", filter: Filter{Severities: []string{"banana"}}, want: []string{}},
+		{name: "severity unknown value", filter: Filter{Severities: []string{"banana"}}, want: allSorted},
 		{name: "severity mixed unknown and valid", filter: Filter{Severities: []string{"banana", "high"}}, want: []string{"res-error"}},
 	}
 
@@ -222,12 +225,12 @@ func TestQueryParamsStatusAndSeverityFilters(t *testing.T) {
 				name   string
 				filter Filter
 				want   []string
-			}{name: "status unusual " + input, filter: Filter{Status: []string{input}}, want: []string{}},
+			}{name: "status unusual " + input, filter: Filter{Status: []string{input}}, want: allSorted},
 			struct {
 				name   string
 				filter Filter
 				want   []string
-			}{name: "severity unusual " + input, filter: Filter{Severities: []string{input}}, want: []string{}},
+			}{name: "severity unusual " + input, filter: Filter{Severities: []string{input}}, want: allSorted},
 		)
 	}
 
@@ -342,6 +345,8 @@ func TestQueryParamsLabelKeys(t *testing.T) {
 	store, cleanup := seedQueryParamsStore(t)
 	defer cleanup()
 
+	allSorted := []string{"res-error", "res-fail", "res-pass", "res-skip", "res-unknown", "res-warn"}
+
 	cases := []struct {
 		name   string
 		labels map[string]string
@@ -350,9 +355,14 @@ func TestQueryParamsLabelKeys(t *testing.T) {
 		{name: "dotted and slashed key", labels: map[string]string{"app.kubernetes.io/name": "alpha"}, want: []string{"res-pass"}},
 		{name: "simple key", labels: map[string]string{"env": "prod"}, want: []string{"res-error"}},
 		{name: "single quote in value", labels: map[string]string{"app.kubernetes.io/name": "a'b"}, want: []string{}},
+		{name: "mixed invalid and valid key", labels: map[string]string{`x"`: "ignored", "app.kubernetes.io/name": "alpha"}, want: []string{"res-pass"}},
 	}
 
 	for _, input := range unusualInputs {
+		want := []string{}
+		if strings.ContainsAny(input, `"\`) {
+			want = allSorted
+		}
 		cases = append(cases, struct {
 			name   string
 			labels map[string]string
@@ -360,7 +370,7 @@ func TestQueryParamsLabelKeys(t *testing.T) {
 		}{
 			name:   "label key " + input,
 			labels: map[string]string{input: "alpha"},
-			want:   []string{},
+			want:   want,
 		})
 	}
 
