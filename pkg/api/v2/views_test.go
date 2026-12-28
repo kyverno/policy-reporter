@@ -31,6 +31,18 @@ func TestV2Views(t *testing.T) {
 		assert.Equal(t, original.Include, filter.Include)
 		assert.Equal(t, original.Exclude, filter.Exclude)
 		assert.Equal(t, map[string]interface{}{"team": "marketing"}, filter.Selector)
+
+		// as many include or exclude entries as selector entries
+		for _, f := range []filters.ValueFilter{
+			{Include: []string{"prod"}, Selector: map[string]string{"team": "backend"}},
+			{Exclude: []string{"kube-system"}, Selector: map[string]string{"team": "backend"}},
+		} {
+			assert.Equal(t, &v2.ValueFilter{
+				Include:  f.Include,
+				Exclude:  f.Exclude,
+				Selector: map[string]any{"team": "backend"},
+			}, v2.MapValueFilter(f))
+		}
 	})
 
 	t.Run("MapResourceCategoryToSourceDetails", func(t *testing.T) {

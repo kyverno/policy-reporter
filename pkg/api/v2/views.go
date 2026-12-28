@@ -545,7 +545,7 @@ type Target struct {
 }
 
 func MapValueFilter(f filters.ValueFilter) *ValueFilter {
-	if len(f.Exclude)+len(f.Include) == 0+len(f.Selector) {
+	if len(f.Exclude)+len(f.Include)+len(f.Selector) == 0 {
 		return nil
 	}
 
