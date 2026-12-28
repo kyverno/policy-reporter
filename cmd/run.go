@@ -145,12 +145,13 @@ func newRunCMD(version string) *cobra.Command {
 				}
 
 				if c.MCP.Enabled {
+					mcpServer, err := mcp.NewHTTPServer(cmd.Context(), store, fmt.Sprintf(":%d", c.MCP.Port), c.MCP.OAuth)
+					if err != nil {
+						return fmt.Errorf("configure MCP server: %w", err)
+					}
 					logger.Info("MCP api enabled")
-					mcpServer := mcp.New(store)
 
-					g.Go(func() error {
-						return mcpServer.Start(fmt.Sprintf(":%d", c.MCP.Port))
-					})
+					g.Go(mcpServer.ListenAndServe)
 				}
 				if c.REST.Enabled {
 					logger.Info("REST api enabled")
