@@ -1,0 +1,31 @@
+{{- if .Values.plugin.trivy.enabled -}}
+{{- if .Values.plugin.trivy.rbac.enabled -}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  labels:
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+    {{- include "trivy-plugin.labels" . | nindent 4 }}
+  name: {{ include "trivy-plugin.fullname" . }}
+rules:
+- apiGroups:
+    - aquasecurity.github.io
+  resources:
+    - vulnerabilityreports
+    - configauditreports
+    - exposedsecretreports
+    - infraassessmentreports
+    - rbacassessmentreports
+    - sbomreports
+    - clustercompliancereports
+    - clusterconfigauditreports
+    - clusterinfraassessmentreports
+    - clusterrbacassessmentreports
+    - clustersbomreports
+    - clustervulnerabilityreports
+  verbs:
+    - get
+    - list
+    - watch
+{{- end }}
+{{- end }}
