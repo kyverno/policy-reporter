@@ -4,8 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	_ "github.com/mattn/go-sqlite3"
@@ -50,7 +50,7 @@ func (s *Store) FetchPolicyReports(ctx context.Context, filter Filter, paginatio
 			"pr.source":    filter.Sources,
 			"pr.namespace": filter.Namespaces,
 		}).
-		FilterLabels(filter.ReportLabel).
+		FilterReportLabels(filter.ReportLabel).
 		FilterValue("pr.type", report.PolicyReportType).
 		Pagination(pagination).
 		Scan(ctx)
@@ -64,7 +64,7 @@ func (s *Store) CountPolicyReports(ctx context.Context, filter Filter) (int, err
 			"pr.source":    filter.Sources,
 			"pr.namespace": filter.Namespaces,
 		}).
-		FilterLabels(filter.ReportLabel).
+		FilterReportLabels(filter.ReportLabel).
 		FilterValue("pr.type", report.PolicyReportType).
 		GetQuery().
 		Count(ctx))
@@ -77,7 +77,7 @@ func (s *Store) FetchClusterPolicyReports(ctx context.Context, filter Filter, pa
 		FilterMap(map[string][]string{
 			"pr.source": filter.Sources,
 		}).
-		FilterLabels(filter.ReportLabel).
+		FilterReportLabels(filter.ReportLabel).
 		FilterValue("pr.type", report.ClusterPolicyReportType).
 		Pagination(pagination).
 		Scan(ctx)
@@ -90,7 +90,7 @@ func (s *Store) CountClusterPolicyReports(ctx context.Context, filter Filter) (i
 		FilterMap(map[string][]string{
 			"pr.source": filter.Sources,
 		}).
-		FilterLabels(filter.ReportLabel).
+		FilterReportLabels(filter.ReportLabel).
 		FilterValue("pr.type", report.ClusterPolicyReportType).
 		GetQuery().
 		Count(ctx))
@@ -312,12 +312,15 @@ func (s *Store) FetchResourceCategories(ctx context.Context, resource string, fi
 
 func (s *Store) FetchProperty(ctx context.Context, property string, filter Filter) ([]ResultProperty, error) {
 	result := make([]ResultProperty, 0)
+	if strings.ContainsAny(property, `"\`) || strings.HasPrefix(property, "$") {
+		return result, nil
+	}
 
 	err := FromQuery(
 		s.db.NewSelect().
 			Model(&result).
 			Distinct().
-			ColumnExpr(fmt.Sprintf("resource_namespace, properties->>'%s' as property", property))).
+			ColumnExpr("resource_namespace, properties->>? as property", property)).
 		FilterMap(map[string][]string{
 			"category":           filter.Categories,
 			"source":             filter.Sources,
@@ -327,7 +330,7 @@ func (s *Store) FetchProperty(ctx context.Context, property string, filter Filte
 			"resource_namespace": filter.Namespaces,
 		}).
 		GetQuery().
-		Where(fmt.Sprintf("properties->'%s' IS NOT NULL", property)).
+		Where("properties->? IS NOT NULL", property).
 		Scan(ctx)
 
 	return result, err

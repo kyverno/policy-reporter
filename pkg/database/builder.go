@@ -7,6 +7,8 @@ import (
 
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect"
+
+	"github.com/kyverno/policy-reporter/pkg/openreports"
 )
 
 type QueryBuilder struct {
@@ -159,24 +161,50 @@ func (q *QueryBuilder) SelectStatusSummaries() *QueryBuilder {
 	return q
 }
 
-func (q *QueryBuilder) HasStatusResults(status []string) *QueryBuilder {
-	if len(status) == 0 {
+var allowedStatusColumns = map[string]bool{
+	openreports.StatusPass:  true,
+	openreports.StatusWarn:  true,
+	openreports.StatusFail:  true,
+	openreports.StatusError: true,
+	openreports.StatusSkip:  true,
+}
+
+var allowedSeverityColumns = map[string]bool{
+	openreports.SeverityInfo:     true,
+	openreports.SeverityLow:      true,
+	openreports.SeverityMedium:   true,
+	openreports.SeverityHigh:     true,
+	openreports.SeverityCritical: true,
+	"unknown":                    true,
+}
+
+func (q *QueryBuilder) hasAnyColumn(values []string, allowed map[string]bool) *QueryBuilder {
+	if len(values) == 0 {
 		return q
 	}
 
-	q.query.Where("(" + strings.Join(status, "+") + ") > 0")
+	cols := make([]string, 0, len(values))
+	for _, v := range values {
+		key := strings.ToLower(v)
+		if allowed[key] {
+			cols = append(cols, key)
+		}
+	}
+	if len(cols) == 0 {
+		return q
+	}
+
+	q.query.Where("(" + strings.Join(cols, "+") + ") > 0")
 
 	return q
 }
 
+func (q *QueryBuilder) HasStatusResults(status []string) *QueryBuilder {
+	return q.hasAnyColumn(status, allowedStatusColumns)
+}
+
 func (q *QueryBuilder) HasSeverityResults(severities []string) *QueryBuilder {
-	if len(severities) == 0 {
-		return q
-	}
-
-	q.query.Where("(" + strings.Join(severities, "+") + ") > 0")
-
-	return q
+	return q.hasAnyColumn(severities, allowedSeverityColumns)
 }
 
 func (q *QueryBuilder) SelectSeveritySummaries() *QueryBuilder {
@@ -186,11 +214,19 @@ func (q *QueryBuilder) SelectSeveritySummaries() *QueryBuilder {
 }
 
 func (q *QueryBuilder) Pagination(pagination Pagination) *QueryBuilder {
-	sortExpr := make([]string, 0, len(pagination.SortBy))
-	for _, sort := range pagination.SortBy {
-		sortExpr = append(sortExpr, fmt.Sprintf("%s %s", sort, pagination.Direction))
+	direction := "ASC"
+	if strings.EqualFold(pagination.Direction, "DESC") {
+		direction = "DESC"
 	}
-	q.query.OrderExpr(strings.Join(sortExpr, ","))
+
+	if tm, ok := q.query.GetModel().(bun.TableModel); ok && tm.Table() != nil {
+		table := tm.Table()
+		for _, sort := range pagination.SortBy {
+			if table.HasField(sort) {
+				q.query.OrderExpr("? "+direction, bun.Ident(sort))
+			}
+		}
+	}
 
 	if pagination.Page == 0 || pagination.Offset == 0 {
 		return q
@@ -203,35 +239,32 @@ func (q *QueryBuilder) Pagination(pagination Pagination) *QueryBuilder {
 }
 
 func (q *QueryBuilder) FilterReportLabels(labels map[string]string) *QueryBuilder {
-	if len(labels) > 0 {
-		q.query.Join("JOIN policy_report AS pr ON pr.id = policy_report_id")
+	if len(labels) == 0 {
+		return q
+	}
 
-		for key, value := range labels {
-			q.query.Where(fmt.Sprintf(q.jsonExtractLayout(), key), value)
+	valid := make(map[string]string, len(labels))
+	for key, value := range labels {
+		if !strings.ContainsAny(key, `"\`) {
+			valid[key] = value
+		}
+	}
+	if len(valid) == 0 {
+		return q
+	}
+
+	q.query.Join("JOIN policy_report AS pr ON pr.id = policy_report_id")
+
+	isPG := q.query.Dialect().Name() == dialect.PG
+	for key, value := range valid {
+		if isPG {
+			q.query.Where("(pr.labels->>?) = ?", key, value)
+		} else {
+			q.query.Where("json_extract(pr.labels, ?) = ?", `$."`+key+`"`, value)
 		}
 	}
 
 	return q
-}
-
-func (q *QueryBuilder) FilterLabels(labels map[string]string) *QueryBuilder {
-	if len(labels) > 0 {
-		q.query.Join("JOIN policy_report AS pr ON pr.id = policy_report_id")
-
-		for key, value := range labels {
-			q.query.Where(fmt.Sprintf(q.jsonExtractLayout(), key), value)
-		}
-	}
-
-	return q
-}
-
-func (q *QueryBuilder) jsonExtractLayout() string {
-	if q.query.Dialect().Name() == dialect.PG {
-		return "(pr.labels->>'%s') = ?"
-	}
-
-	return "json_extract(pr.labels, '$.\"%s\"') = ?"
 }
 
 func (q *QueryBuilder) GetQuery() *bun.SelectQuery {
